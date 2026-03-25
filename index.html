@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Modern Voice Call - Grupo</title>
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --primary: #10b981; /* Mudei para verde estilo chamada de voz */
+            --primary-hover: #059669;
+            --text: #f8fafc;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            text-align: center;
+            padding: 2rem;
+        }
+
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 16px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            width: 90%;
+            max-width: 900px;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            justify-content: center;
+            align-items: center;
+        }
+
+        input {
+            padding: 0.8rem 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--glass-border);
+            background: rgba(0, 0, 0, 0.2);
+            color: white;
+            font-size: 1rem;
+            outline: none;
+            flex-grow: 1;
+            max-width: 300px;
+        }
+
+        button {
+            padding: 0.8rem 1.5rem;
+            border-radius: 8px;
+            border: none;
+            background-color: var(--primary);
+            color: white;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        /* Grid atualizado para mostrar os "Cards" de voz */
+        #audioGrid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2rem;
+            justify-content: center;
+            padding: 2rem 0;
+        }
+
+        /* Estilo do Card do Usuário na Call */
+        .user-card {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--glass-border);
+            padding: 20px;
+            border-radius: 16px;
+            width: 120px;
+            transition: transform 0.2s;
+        }
+
+        .user-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .avatar {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background-color: var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+        }
+
+        .label {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #cbd5e1;
+        }
+
+        #myIdDisplay {
+            font-weight: bold;
+            color: var(--primary);
+            cursor: pointer;
+            user-select: all;
+        }
+
+        /* Esconde o elemento de áudio padrão do HTML */
+        audio {
+            display: none; 
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Voice Chat Room</h1>
+        <p>Seu ID: <span id="myIdDisplay">Gerando...</span></p>
+    </header>
+
+    <div class="glass-panel controls">
+        <input type="text" id="friendIdInput" placeholder="Cole o ID do amigo aqui">
+        <button id="callButton">Adicionar à Call</button>
+    </div>
+
+    <div class="glass-panel" id="audioGrid" style="display: flex;"></div>
+
+    <script>
+        const audioGrid = document.getElementById('audioGrid');
+        const myIdDisplay = document.getElementById('myIdDisplay');
+        const friendIdInput = document.getElementById('friendIdInput');
+        const callButton = document.getElementById('callButton');
+
+        const peer = new Peer();
+        let localStream;
+        const peers = {}; 
+
+        peer.on('open', id => {
+            myIdDisplay.innerText = id;
+        });
+
+        // MUDANÇA PRINCIPAL: video: false, audio: true
+        navigator.mediaDevices.getUserMedia({ video: false, audio: true })
+            .then(stream => {
+                localStream = stream;
+                
+                // Cria o seu próprio elemento de áudio (mutado para não dar eco)
+                const myAudio = document.createElement('audio');
+                myAudio.muted = true; 
+                addAudioStream(myAudio, stream, "Você", "🎙️");
+
+                peer.on('call', call => {
+                    call.answer(stream); 
+                    
+                    const audio = document.createElement('audio');
+                    call.on('stream', userAudioStream => {
+                        addAudioStream(audio, userAudioStream, "Amigo", "🎧");
+                    });
+
+                    call.on('close', () => {
+                        // Remove o card inteiro quando o amigo sair
+                        audio.parentElement.remove();
+                    });
+
+                    peers[call.peer] = call;
+                });
+            })
+            .catch(err => alert("Erro ao acessar microfone: " + err));
+
+        callButton.addEventListener('click', () => {
+            const friendId = friendIdInput.value.trim();
+            if (friendId && !peers[friendId]) {
+                connectToNewUser(friendId, localStream);
+                friendIdInput.value = ''; 
+            }
+        });
+
+        function connectToNewUser(userId, stream) {
+            const call = peer.call(userId, stream);
+            const audio = document.createElement('audio');
+            
+            call.on('stream', userAudioStream => {
+                addAudioStream(audio, userAudioStream, "Amigo", "🎧");
+            });
+
+            call.on('close', () => {
+                audio.parentElement.remove();
+            });
+
+            peers[userId] = call;
+        }
+
+        // Nova função para criar o "Card" do usuário com o áudio invisível embutido
+        function addAudioStream(audio, stream, labelText, icon) {
+            if (audio.srcObject === stream) return;
+            
+            audio.srcObject = stream;
+            audio.addEventListener('loadedmetadata', () => {
+                audio.play();
+            });
+
+            // Criando o visual do Card do Usuário
+            const card = document.createElement('div');
+            card.className = 'user-card';
+            
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.innerText = icon;
+
+            const label = document.createElement('div');
+            label.className = 'label';
+            label.innerText = labelText;
+
+            // Adiciona tudo no card (o audio fica oculto no HTML)
+            card.append(avatar);
+            card.append(label);
+            card.append(audio);
+
+            audioGrid.append(card);
+        }
+    </script>
+</body>
+</html>
