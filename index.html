@@ -3,17 +3,22 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Modern Voice Call - Grupo</title>
+    <title>Modern Voice Call - Pro Edition</title>
     <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
     <style>
         :root {
             --bg-color: #0f172a;
             --glass-bg: rgba(255, 255, 255, 0.05);
             --glass-border: rgba(255, 255, 255, 0.1);
-            --primary: #10b981; /* Mudei para verde estilo chamada de voz */
+            --primary: #10b981;
             --primary-hover: #059669;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
             --text: #f8fafc;
+            --text-muted: #94a3b8;
         }
+
+        * { box-sizing: border-box; }
 
         body {
             margin: 0;
@@ -21,49 +26,99 @@
             font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
             background-color: var(--bg-color);
             color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- Modais --- */
+        #nameModal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 9999;
+        }
+
+        .modal-content {
+            background: #1e293b;
+            padding: 2.5rem;
+            border-radius: 16px;
+            border: 1px solid var(--glass-border);
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+        }
+
+        .modal-content h2 { margin-top: 0; }
+        .modal-content input { width: 100%; margin-bottom: 1rem; text-align: center; }
+
+        /* --- Layout Principal --- */
+        header {
+            text-align: center;
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--glass-border);
+            background: var(--glass-bg);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header-info h1 { margin: 0; font-size: 1.5rem; }
+        .header-info p { margin: 5px 0 0 0; color: var(--text-muted); }
+
+        .user-settings {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        #myIdDisplay { color: var(--primary); font-weight: bold; cursor: pointer; user-select: all; }
+
+        .app-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* --- Área de Call (Esquerda) --- */
+        .call-area {
+            flex: 2;
+            padding: 2rem;
             display: flex;
             flex-direction: column;
             align-items: center;
-            min-height: 100vh;
-        }
-
-        header {
-            text-align: center;
-            padding: 2rem;
+            overflow-y: auto;
         }
 
         .glass-panel {
             background: var(--glass-bg);
             backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
             border: 1px solid var(--glass-border);
             border-radius: 16px;
             padding: 1.5rem;
-            margin-bottom: 2rem;
-            width: 90%;
-            max-width: 900px;
-            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+            margin-bottom: 1.5rem;
+            width: 100%;
+            max-width: 800px;
         }
 
-        .controls {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 1rem;
-            justify-content: center;
-            align-items: center;
-        }
+        .controls { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
+        .settings-row { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; font-size: 0.9rem;}
 
         input {
             padding: 0.8rem 1rem;
             border-radius: 8px;
             border: 1px solid var(--glass-border);
-            background: rgba(0, 0, 0, 0.2);
+            background: rgba(0, 0, 0, 0.3);
             color: white;
             font-size: 1rem;
             outline: none;
-            flex-grow: 1;
-            max-width: 300px;
         }
+
+        .controls input { flex-grow: 1; }
 
         button {
             padding: 0.8rem 1.5rem;
@@ -74,23 +129,24 @@
             font-size: 1rem;
             font-weight: bold;
             cursor: pointer;
-            transition: background-color 0.3s;
+            transition: 0.2s;
         }
 
-        button:hover {
-            background-color: var(--primary-hover);
-        }
+        button:hover { background-color: var(--primary-hover); }
+        button.danger { background-color: var(--danger); }
+        button.danger:hover { background-color: var(--danger-hover); }
+        button.small { padding: 0.5rem 1rem; font-size: 0.9rem; }
 
-        /* Grid atualizado para mostrar os "Cards" de voz */
+        /* --- Grid de Áudio (Cards) --- */
         #audioGrid {
             display: flex;
             flex-wrap: wrap;
-            gap: 2rem;
+            gap: 1.5rem;
             justify-content: center;
-            padding: 2rem 0;
+            padding: 1rem 0;
+            width: 100%;
         }
 
-        /* Estilo do Card do Usuário na Call */
         .user-card {
             display: flex;
             flex-direction: column;
@@ -100,134 +156,297 @@
             border: 1px solid var(--glass-border);
             padding: 20px;
             border-radius: 16px;
-            width: 120px;
+            width: 140px;
             transition: transform 0.2s;
         }
 
-        .user-card:hover {
-            transform: translateY(-5px);
-        }
-
         .avatar {
-            width: 60px;
-            height: 60px;
+            width: 65px; height: 65px;
             border-radius: 50%;
             background-color: var(--primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.5rem;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem;
             box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
+            cursor: default;
+            transition: 0.3s;
         }
 
-        .label {
+        /* Avatar mutável local */
+        #localAvatar { cursor: pointer; }
+        #localAvatar:hover { filter: brightness(1.2); }
+        .avatar.muted { background-color: var(--danger); box-shadow: 0 0 15px rgba(239, 68, 68, 0.4); }
+
+        .label { font-size: 0.95rem; font-weight: bold; text-align: center; word-break: break-word;}
+        audio { display: none; }
+
+        /* --- Área de Chat (Direita) --- */
+        .chat-area {
+            flex: 1;
+            min-width: 320px;
+            max-width: 400px;
+            border-left: 1px solid var(--glass-border);
+            background: rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-header {
+            padding: 1rem;
+            background: var(--glass-bg);
+            border-bottom: 1px solid var(--glass-border);
+            font-weight: bold;
+            text-align: center;
+        }
+
+        #chatMessages {
+            flex: 1;
+            padding: 1rem;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .chat-message {
+            background: var(--glass-bg);
+            padding: 0.8rem;
+            border-radius: 12px;
             font-size: 0.9rem;
-            font-weight: bold;
-            color: #cbd5e1;
+            word-break: break-word;
         }
 
-        #myIdDisplay {
-            font-weight: bold;
-            color: var(--primary);
-            cursor: pointer;
-            user-select: all;
+        .chat-message.self {
+            background: rgba(16, 185, 129, 0.1);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            align-self: flex-end;
         }
 
-        /* Esconde o elemento de áudio padrão do HTML */
-        audio {
-            display: none; 
+        .chat-message .sender { font-weight: bold; color: var(--primary); margin-bottom: 4px; font-size: 0.8rem; }
+        .chat-message.self .sender { color: #f8fafc; }
+
+        .chat-input-area {
+            padding: 1rem;
+            background: var(--glass-bg);
+            border-top: 1px solid var(--glass-border);
+            display: flex;
+            gap: 10px;
         }
+
+        .chat-input-area input { flex: 1; padding: 0.8rem; }
+        
+        /* Ocultar app até salvar o nome */
+        #appContent { display: none; }
     </style>
 </head>
 <body>
 
-    <header>
-        <h1>Voice Chat Room</h1>
-        <p>Seu ID: <span id="myIdDisplay">Gerando...</span></p>
-    </header>
-
-    <div class="glass-panel controls">
-        <input type="text" id="friendIdInput" placeholder="Cole o ID do amigo aqui">
-        <button id="callButton">Adicionar à Call</button>
+    <div id="nameModal">
+        <div class="modal-content">
+            <h2>Bem-vindo(a)!</h2>
+            <p>Escolha um nome para entrar na call.</p>
+            <input type="text" id="usernameInput" placeholder="Seu nome" maxlength="20">
+            <button id="saveNameBtn">Salvar e Entrar</button>
+        </div>
     </div>
 
-    <div class="glass-panel" id="audioGrid" style="display: flex;"></div>
+    <div id="appContent">
+        <header>
+            <div class="header-info">
+                <h1>🎙️ Pro Voice Call</h1>
+                <p>Seu ID: <span id="myIdDisplay">Conectando...</span></p>
+            </div>
+            <div class="user-settings">
+                <span id="displayMyName"></span>
+                <button id="changeNameBtn" class="small">Trocar Nome</button>
+            </div>
+        </header>
+
+        <div class="app-container">
+            <div class="call-area">
+                <div class="glass-panel">
+                    <div class="controls">
+                        <input type="text" id="friendIdInput" placeholder="Cole o ID do amigo aqui">
+                        <button id="callButton">Adicionar à Call</button>
+                    </div>
+                    
+                    <div class="settings-row">
+                        <span><strong>Atalho para Mutar:</strong></span>
+                        <input type="text" id="shortcutInput" style="width: 150px; text-align: center; cursor: pointer;" readonly title="Clique aqui e pressione uma tecla">
+                        <span style="color: var(--text-muted); font-size: 0.8rem;">(Ou clique no seu microfone abaixo)</span>
+                    </div>
+                </div>
+
+                <div class="glass-panel">
+                    <h3>Integrantes na Call</h3>
+                    <div id="audioGrid"></div>
+                </div>
+            </div>
+
+            <div class="chat-area">
+                <div class="chat-header">💬 Chat do Grupo</div>
+                <div id="chatMessages"></div>
+                <div class="chat-input-area">
+                    <input type="text" id="chatInput" placeholder="Digite uma mensagem...">
+                    <button id="sendChatBtn">Enviar</button>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <script>
-        const audioGrid = document.getElementById('audioGrid');
+        // --- 1. ESTADO E VARIÁVEIS GLOBAIS ---
+        let peer;
+        let localStream;
+        let isMuted = false;
+        
+        // Gerenciadores de conexões (Separamos áudio e chat)
+        const callConnections = {}; 
+        const dataConnections = {}; 
+
+        // Recupera dados do Local Storage
+        let myUsername = localStorage.getItem('pro_call_username') || '';
+        let muteShortcut = localStorage.getItem('pro_call_shortcut') || 'm';
+
+        // Elementos DOM
+        const nameModal = document.getElementById('nameModal');
+        const usernameInput = document.getElementById('usernameInput');
+        const saveNameBtn = document.getElementById('saveNameBtn');
+        const appContent = document.getElementById('appContent');
+        const displayMyName = document.getElementById('displayMyName');
+        const changeNameBtn = document.getElementById('changeNameBtn');
+        
         const myIdDisplay = document.getElementById('myIdDisplay');
         const friendIdInput = document.getElementById('friendIdInput');
         const callButton = document.getElementById('callButton');
+        const audioGrid = document.getElementById('audioGrid');
+        const shortcutInput = document.getElementById('shortcutInput');
+        
+        const chatMessages = document.getElementById('chatMessages');
+        const chatInput = document.getElementById('chatInput');
+        const sendChatBtn = document.getElementById('sendChatBtn');
 
-        const peer = new Peer();
-        let localStream;
-        const peers = {}; 
+        // Referência global ao avatar local para mudar a cor
+        let localAvatarElement = null;
 
-        peer.on('open', id => {
-            myIdDisplay.innerText = id;
+        // --- 2. LÓGICA DE NOME E INICIALIZAÇÃO ---
+        
+        // Verifica se tem nome salvo
+        if (!myUsername) {
+            nameModal.style.display = 'flex';
+        } else {
+            startGame();
+        }
+
+        saveNameBtn.addEventListener('click', () => {
+            const name = usernameInput.value.trim();
+            if (name) {
+                myUsername = name;
+                localStorage.setItem('pro_call_username', myUsername);
+                nameModal.style.display = 'none';
+                startGame(); // Inicia o WebRTC após salvar
+            }
         });
 
-        // MUDANÇA PRINCIPAL: video: false, audio: true
-        navigator.mediaDevices.getUserMedia({ video: false, audio: true })
-            .then(stream => {
-                localStream = stream;
-                
-                // Cria o seu próprio elemento de áudio (mutado para não dar eco)
-                const myAudio = document.createElement('audio');
-                myAudio.muted = true; 
-                addAudioStream(myAudio, stream, "Você", "🎙️");
+        changeNameBtn.addEventListener('click', () => {
+            usernameInput.value = myUsername;
+            nameModal.style.display = 'flex';
+        });
 
-                peer.on('call', call => {
-                    call.answer(stream); 
+        function startGame() {
+            displayMyName.innerText = `Olá, ${myUsername}`;
+            appContent.style.display = 'flex';
+            shortcutInput.value = muteShortcut.toUpperCase();
+            
+            // Só inicializa o Peer se ainda não existir
+            if (!peer) initWebRTC();
+        }
+
+
+        // --- 3. LÓGICA DO WEBRTC (VOZ E DADOS) ---
+
+        function initWebRTC() {
+            peer = new Peer();
+
+            peer.on('open', id => {
+                myIdDisplay.innerText = id;
+            });
+
+            // Pede o microfone
+            navigator.mediaDevices.getUserMedia({ video: false, audio: true })
+                .then(stream => {
+                    localStream = stream;
                     
-                    const audio = document.createElement('audio');
-                    call.on('stream', userAudioStream => {
-                        addAudioStream(audio, userAudioStream, "Amigo", "🎧");
+                    // Cria nosso próprio card (mutado para evitar eco)
+                    const myAudio = document.createElement('audio');
+                    myAudio.muted = true; 
+                    localAvatarElement = createAudioCard(myAudio, stream, myUsername, "🎙️", true);
+
+                    // --- RECEBENDO LIGAÇÕES (ÁUDIO) ---
+                    peer.on('call', call => {
+                        // Atende a chamada enviando nosso nome via metadados
+                        call.answer(stream); 
+                        
+                        // Pega o nome de quem ligou (se existir)
+                        const callerName = call.metadata ? call.metadata.callerName : "Amigo";
+
+                        const audio = document.createElement('audio');
+                        call.on('stream', userAudioStream => {
+                            createAudioCard(audio, userAudioStream, callerName, "🎧", false);
+                        });
+
+                        call.on('close', () => {
+                            audio.parentElement.remove();
+                        });
+
+                        callConnections[call.peer] = call;
                     });
 
-                    call.on('close', () => {
-                        // Remove o card inteiro quando o amigo sair
-                        audio.parentElement.remove();
+                    // --- RECEBENDO CONEXÕES DE DADOS (CHAT) ---
+                    peer.on('connection', conn => {
+                        setupDataConnection(conn);
                     });
 
-                    peers[call.peer] = call;
-                });
-            })
-            .catch(err => alert("Erro ao acessar microfone: " + err));
+                })
+                .catch(err => alert("Erro ao acessar microfone: Permita o acesso nas configurações do navegador."));
+        }
 
+        // Ligar para alguém
         callButton.addEventListener('click', () => {
             const friendId = friendIdInput.value.trim();
-            if (friendId && !peers[friendId]) {
-                connectToNewUser(friendId, localStream);
+            if (friendId && !callConnections[friendId]) {
+                connectToNewUser(friendId);
                 friendIdInput.value = ''; 
             }
         });
 
-        function connectToNewUser(userId, stream) {
-            const call = peer.call(userId, stream);
-            const audio = document.createElement('audio');
+        function connectToNewUser(userId) {
+            // 1. Inicia a chamada de Voz (enviando nosso nome)
+            const call = peer.call(userId, localStream, { 
+                metadata: { callerName: myUsername } 
+            });
             
+            const audio = document.createElement('audio');
             call.on('stream', userAudioStream => {
-                addAudioStream(audio, userAudioStream, "Amigo", "🎧");
+                // Como fomos nós que ligamos, o nome do amigo virá em branco inicialmente, 
+                // mas podemos criar uma lógica reversa se necessário. Por simplicidade chamaremos de "Conectado".
+                createAudioCard(audio, userAudioStream, "Conectado", "🎧", false);
             });
 
-            call.on('close', () => {
-                audio.parentElement.remove();
-            });
+            call.on('close', () => audio.parentElement.remove());
+            callConnections[userId] = call;
 
-            peers[userId] = call;
+            // 2. Inicia a conexão de Dados (Chat)
+            const conn = peer.connect(userId, { metadata: { callerName: myUsername } });
+            setupDataConnection(conn);
         }
 
-        // Nova função para criar o "Card" do usuário com o áudio invisível embutido
-        function addAudioStream(audio, stream, labelText, icon) {
-            if (audio.srcObject === stream) return;
+        // Função para organizar a interface do Card
+        function createAudioCard(audio, stream, labelText, icon, isLocal) {
+            if (audio.srcObject === stream) return null;
             
             audio.srcObject = stream;
-            audio.addEventListener('loadedmetadata', () => {
-                audio.play();
-            });
+            audio.addEventListener('loadedmetadata', () => audio.play());
 
-            // Criando o visual do Card do Usuário
             const card = document.createElement('div');
             card.className = 'user-card';
             
@@ -237,14 +456,129 @@
 
             const label = document.createElement('div');
             label.className = 'label';
-            label.innerText = labelText;
+            label.innerText = labelText + (isLocal ? " (Você)" : "");
 
-            // Adiciona tudo no card (o audio fica oculto no HTML)
+            if (isLocal) {
+                avatar.id = 'localAvatar';
+                avatar.title = "Clique para Mutar/Desmutar";
+                // Lógica de clique para mutar no próprio ícone
+                avatar.addEventListener('click', toggleMute);
+            }
+
             card.append(avatar);
             card.append(label);
             card.append(audio);
-
             audioGrid.append(card);
+
+            return avatar; // Retornamos o avatar para manipulação (como mudar a cor no mute)
+        }
+
+
+        // --- 4. SISTEMA DE MUTE E ATALHOS ---
+
+        function toggleMute() {
+            if (!localStream) return;
+            
+            // Pega a trilha de áudio
+            const audioTrack = localStream.getAudioTracks()[0];
+            
+            // Inverte o estado
+            isMuted = !isMuted;
+            audioTrack.enabled = !isMuted; // enabled = false corta o áudio mas mantém a conexão
+
+            // Atualiza o Visual
+            if (isMuted) {
+                localAvatarElement.classList.add('muted');
+                localAvatarElement.innerText = "🔇";
+            } else {
+                localAvatarElement.classList.remove('muted');
+                localAvatarElement.innerText = "🎙️";
+            }
+        }
+
+        // Configuração do Atalho
+        shortcutInput.addEventListener('keydown', (e) => {
+            e.preventDefault(); // Evita que digite coisas estranhas
+            const key = e.key;
+            if (key !== "Escape" && key !== "Enter") {
+                muteShortcut = key;
+                shortcutInput.value = key.toUpperCase();
+                localStorage.setItem('pro_call_shortcut', muteShortcut);
+            }
+            shortcutInput.blur(); // Tira o foco
+        });
+
+        // Escuta global para a tecla de atalho
+        document.addEventListener('keydown', (e) => {
+            // Ignora se o usuário estiver digitando no chat ou em algum input
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+
+            if (e.key.toLowerCase() === muteShortcut.toLowerCase()) {
+                toggleMute();
+            }
+        });
+
+
+        // --- 5. SISTEMA DE CHAT (DATA CHANNELS) ---
+
+        function setupDataConnection(conn) {
+            conn.on('open', () => {
+                dataConnections[conn.peer] = conn;
+            });
+
+            // Quando recebe uma mensagem
+            conn.on('data', data => {
+                appendChatMessage(data.sender, data.text, false);
+            });
+
+            conn.on('close', () => {
+                delete dataConnections[conn.peer];
+            });
+        }
+
+        // Função para enviar mensagem
+        function sendChatMessage() {
+            const text = chatInput.value.trim();
+            if (!text) return;
+
+            // Mostra na sua própria tela
+            appendChatMessage(myUsername, text, true);
+
+            // Envia para TODOS que estão conectados
+            const messageData = { sender: myUsername, text: text };
+            Object.values(dataConnections).forEach(conn => {
+                if (conn.open) {
+                    conn.send(messageData);
+                }
+            });
+
+            chatInput.value = '';
+        }
+
+        sendChatBtn.addEventListener('click', sendChatMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendChatMessage();
+        });
+
+        // Função para desenhar a mensagem na tela
+        function appendChatMessage(senderName, text, isSelf) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `chat-message ${isSelf ? 'self' : ''}`;
+            
+            const senderDiv = document.createElement('div');
+            senderDiv.className = 'sender';
+            senderDiv.innerText = senderName;
+
+            const textDiv = document.createElement('div');
+            textDiv.innerText = text;
+
+            msgDiv.appendChild(senderDiv);
+            msgDiv.appendChild(textDiv);
+
+            chatMessages.appendChild(msgDiv);
+            
+            // Rola o chat para o final
+            chatMessages.scrollTop = chatMessages.scrollHeight;
         }
     </script>
 </body>
